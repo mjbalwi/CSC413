@@ -109,4 +109,4 @@ I set a breakpoint in onSquareClicked() and moved the white pawn from e2 to e4. 
 
 ## 10. By hand
 
-Changed the color of the selected highlight from yellow to blue. 
+Changed the color of the selected highlight from yellow to blue.
