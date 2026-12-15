@@ -75,9 +75,27 @@ The `Move` representation remains unchanged.
 *Author: Youcef Ramzi Toumi*
 
 **Context.**
+Two players can send request over HTTP and the server handles them, (OnlineServer.java: 38-39) so tow request can arrice at the same time.
+Game and Board are not safe for two threads.
+Without protection a double click could play a move twice. 
+
 
 **Options.**
+We can implement one global lock for the whole server.
+or One lock per room which is more convenient: 
+  so it's synchronized(RoomService.java:139, 146, 150,178,191),
+    - this way rooms don't lock each other. 
+    - moves in the room happen respectively in order.
+
 
 **Decision.**
+Option 2 was implement local to each room. 
+Board reads are inside the lock on purpose RoomService.java:234
+
 
 **How we'd know it's wrong.**
+A move appears twice in the history, or the two players see different boards.
+With many rooms, players wait noticeably long. That would mean the lock is held too long, and reads may need a different approach.
+A race test fails:
+RoomServiceTest: simultaneousMovesFromOneSeatApplyOnlyOnce (96), simultaneousMovesFromBothSeatsApplyOnlyTheSideToMove (112).
+OnlineServerTest: simultaneousJoinClaimsOnlyOneBlackSeat (109), simultaneousHttpMovesApplyOnlyOnce (118), simultaneousHttpAcceptanceTransformsOnlyOnce (128).
