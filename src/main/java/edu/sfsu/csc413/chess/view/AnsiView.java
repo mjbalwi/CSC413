@@ -87,7 +87,7 @@ public class AnsiView implements BoardView {
     @Override
     public PlayerAction nextAction(Game game) {
         out.print(BOLD + name(game.sideToMove()) + RESET
-                + " — your move (e.g. e2e4, 'undo', 'moves', 'quit'): ");
+                + " — your move (e.g. e2e4, 'undo', 'moves', 'chaos', 'quit'): ");
         out.flush();
         return PlayerAction.parse(in.hasNextLine() ? in.nextLine() : "quit");
     }

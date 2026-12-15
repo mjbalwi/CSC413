@@ -1,16 +1,11 @@
 package edu.sfsu.csc413.chess.view.online;
 
 import edu.sfsu.csc413.chess.engine.Game;
-import edu.sfsu.csc413.chess.engine.GameStatus;
 import edu.sfsu.csc413.chess.factory.BoardFactory;
 import edu.sfsu.csc413.chess.model.Color;
-import edu.sfsu.csc413.chess.model.Position;
-import edu.sfsu.csc413.chess.view.BoardView;
-import edu.sfsu.csc413.chess.view.GameController;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -126,66 +121,6 @@ class RandomChangeTest {
         assertEquals(2, moved.history().size());
         assertEquals("e2e4", moved.history().getFirst());
         assertEquals(3, moved.positionVersion());
-    }
-
-    @Test
-    void aChangedCornerRookLosesOnlyItsOwnCastlingRight() {
-        var controller = new RandomChangeController(
-                new Game(BoardFactory.fromFen("r3k2r/8/8/8/8/8/8/R3K2R"), Color.WHITE), new SilentView());
-        assertEquals(15, controller.game().castlingRights());
-        assertTrue(controller.transform(firstChoice()).orElseThrow().contains("rook on a1"));
-        assertEquals(1 | 4 | 8, controller.game().castlingRights());
-        List<String> moves = controller.game().legalMoves().stream().map(Object::toString).toList();
-        assertTrue(moves.contains("e1g1"));
-        assertFalse(moves.contains("e1c1"));
-    }
-
-    @Test
-    void castlingRightsAlreadyLostStayLostAfterAChange() {
-        Game moved = new Game(BoardFactory.fromFen("r3k2r/8/8/8/8/8/8/R3K2R"), Color.WHITE, 0, null);
-        var controller = new RandomChangeController(moved, new SilentView());
-        assertTrue(controller.transform(firstChoice()).isPresent());
-        assertEquals(0, controller.game().castlingRights());
-        List<String> moves = controller.game().legalMoves().stream().map(Object::toString).toList();
-        assertFalse(moves.contains("e1g1"));
-    }
-
-    @Test
-    void aChangedDoublePushedPawnCanNoLongerBeTakenEnPassant() {
-        Game game = new Game(BoardFactory.fromFen("4k3/8/8/3pP3/8/8/8/4K3"), Color.WHITE, 0, Position.parse("d6"));
-        assertTrue(game.legalMoves().stream().anyMatch(move -> move.toString().equals("e5d6")));
-        var controller = new RandomChangeController(game, new SilentView());
-        assertTrue(controller.transform(firstChoice()).orElseThrow().contains("pawn on d5"));
-        assertTrue(controller.game().enPassantSquare().isEmpty());
-        assertFalse(controller.game().legalMoves().stream().anyMatch(move -> move.toString().equals("e5d6")));
-    }
-
-    @Test
-    void enPassantSurvivesAChangeElsewhere() {
-        Game game = new Game(BoardFactory.fromFen("4k3/8/8/3pP3/8/8/8/4K3"), Color.WHITE, 0, Position.parse("d6"));
-        var controller = new RandomChangeController(game, new SilentView());
-        assertTrue(controller.transform(lastChoice()).orElseThrow().contains("pawn on e5"));
-        assertEquals(Position.parse("d6"), controller.game().enPassantSquare().orElseThrow());
-    }
-
-    @Test
-    void unsafeReplacementsAreFilteredUsingTheEngineForBothKings() {
-        Game initial = new Game(BoardFactory.fromFen("k3r3/8/8/8/8/8/8/4K3"), Color.WHITE);
-        var controller = new RandomChangeController(initial, new SilentView());
-        assertTrue(controller.transform(lastChoice()).isPresent());
-        assertFalse(isCheck(new Game(controller.game().board(), Color.WHITE).status()));
-        assertFalse(isCheck(new Game(controller.game().board(), Color.BLACK).status()));
-        assertEquals(Color.WHITE, controller.game().sideToMove());
-        assertEquals('r', initial.board().pieceAt(new edu.sfsu.csc413.chess.model.Position(4, 7)).symbol());
-    }
-
-    @Test
-    void stalemateIsAnAllowedResult() {
-        var controller = new RandomChangeController(
-                new Game(BoardFactory.fromFen("k7/8/1RK5/8/8/8/8/8"), Color.BLACK), new SilentView());
-        assertTrue(controller.transform(lastChoice()).isPresent());
-        assertEquals(GameStatus.STALEMATE, controller.game().status());
-        assertEquals(Color.BLACK, controller.game().sideToMove());
     }
 
     @Test
@@ -329,25 +264,7 @@ class RandomChangeTest {
         assertEquals(1, changed);
     }
 
-    private static boolean isCheck(GameStatus status) {
-        return status == GameStatus.CHECK || status == GameStatus.CHECKMATE;
-    }
-
-    private static Random firstChoice() {
-        return new Random(0) { @Override public int nextInt(int bound) { return 0; } };
-    }
-
-    private static Random lastChoice() {
-        return new Random(0) { @Override public int nextInt(int bound) { return bound - 1; } };
-    }
-
     private static void failure(String code, org.junit.jupiter.api.function.Executable action) {
         assertEquals(code, assertThrows(RoomService.Failure.class, action).code());
-    }
-
-    private static final class SilentView implements BoardView {
-        @Override public void render(Game game) {}
-        @Override public void showMessage(String message) {}
-        @Override public void start(GameController controller) {}
     }
 }

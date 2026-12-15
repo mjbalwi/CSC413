@@ -1,6 +1,7 @@
 package edu.sfsu.csc413.chess.engine;
 
 import edu.sfsu.csc413.chess.factory.BoardFactory;
+import edu.sfsu.csc413.chess.factory.PieceFactory;
 import edu.sfsu.csc413.chess.model.Board;
 import edu.sfsu.csc413.chess.model.Color;
 import edu.sfsu.csc413.chess.model.Move;
@@ -33,6 +34,13 @@ public class Game {
     }
 
     private final Deque<Saved> saved = new ArrayDeque<>();
+
+    /**
+     * History size at the last {@link #replacePiece}. Undo stops here: the
+     * moves before it hold the pieces as they were before the change, so
+     * undoing them would quietly undo part of the change too.
+     */
+    private int undoFloor = 0;
 
     public Game() {
         this(BoardFactory.standard(), Color.WHITE);
@@ -242,8 +250,31 @@ public class Game {
         };
     }
 
+    /**
+     * Turns the piece on {@code square} into a piece of {@code type}, same
+     * colour, and keeps what the board cannot show in step: a changed corner
+     * rook loses its castling right, and a changed pawn that just moved two
+     * squares can no longer be taken en passant. Not a move: it is not in
+     * history and cannot be undone. Package-private so only the engine (for
+     * example {@link ChaosRoll}) can call it.
+     */
+    void replacePiece(Position square, PieceType type) {
+        Piece old = board.pieceAt(square);
+        if (old == null || old.type() == PieceType.KING || type == PieceType.KING) {
+            throw new IllegalArgumentException("Cannot replace " + old + " on " + square + " with " + type);
+        }
+        board.place(square, PieceFactory.create(type, old.color()));
+        castlingRights &= ~rightsTouching(square);
+        if (enPassantSquare != null
+                && square.equals(enPassantSquare.offsetOrNull(0, -sideToMove.pawnDirection()))) {
+            enPassantSquare = null;
+        }
+        undoFloor = history.size();
+    }
+
+    /** Takes back the last move, but never a move made before a {@link #replacePiece}. */
     public Optional<Move> undoLastMove() {
-        if (history.isEmpty()) {
+        if (history.size() <= undoFloor) {
             return Optional.empty();
         }
         Move move = history.removeLast();

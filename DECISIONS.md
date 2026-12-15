@@ -27,3 +27,57 @@ The `Move` representation remains unchanged.
 - Undo operations use the `Saved` stack to restore castling rights, the en passant square, and the en passant flag.
 
 `PerftTest` verifies that the board is unchanged after running `perft`.
+
+
+
+## 4. Where Chaos Roll Lives
+
+*Author: Majeed Balwi*
+
+**Context.** In the first version, Chaos Roll lived in `view/online/RandomChangeController.java`. The view package worked out castling and en passant rules itself. It also built a whole new `Game` for each roll, which wiped the move history, and it returned a finished sentence. So Chaos Roll only worked online, and the view was doing the model's job.
+
+**Options.**
+- Keep it in the online controller.
+- Add a `chaosRoll()` method directly to `Game`.
+- Make a separate engine class, `ChaosRoll`, and add one general method to `Game` that it calls.
+
+**Decision.** A separate class, `engine/ChaosRoll.java`. It is a record of what changed (square, old piece, new type) with a static `roll(Game)` that picks a safe change.
+- `Game` gets one general method, `replacePiece`, which is package-private so views can't call it. It is the only code that touches the private castling rights and en passant square, so they always stay in step with the board.
+- The controller decides when a roll happens, after the opponent agrees.
+- The views turn the record into text, a highlighted square, or JSON.
+
+`Game` keeps the standard rules, and the variant stays in its own class.
+
+**How we'd know it's wrong.**
+- A second variant (for example, random promotions) can't be written without editing `Game` again. That would mean `replacePiece` isn't general enough.
+- After a roll, `legalMoves()` offers castling with a piece that is no longer a rook.
+- `ChaosRollTest`'s repeated checks fail: more than one square changed, a king was touched, or a king was left in check.
+
+## 5. Undo and Chaos Roll
+
+*Author: Majeed Balwi*
+
+**Context.** A roll changes the board in place, but it is not a move. `Board.undo` puts back the exact piece saved in each `Move`. So undoing a move made before a roll quietly reversed part of the roll. For example: play `g1f3`, the knight becomes a bishop, then undo `g1f3`, and the knight is back.
+
+**Options.**
+- Stop undo at the latest roll.
+- Make rolls undoable by putting them on the undo stack.
+- Leave it as it is.
+
+**Decision.** Stop undo at the latest roll. `Game` records the history size when a roll happens (`undoFloor`), and `undoLastMove` won't go below it, so the player sees "Nothing to undo." It takes three lines, never leaves the board half-reverted, and matches the choice that a roll is not a move.
+
+**How we'd know it's wrong.**
+- Undo ever turns a rolled piece back into its old type. `ChaosRollTest.undoStopsAtTheRoll` checks this.
+- Players regularly want to take back a roll they accepted. That would point to making rolls undoable instead.
+
+## 6. 
+
+*Author: Youcef*
+
+**Context.**
+
+**Options.**
+
+**Decision.**
+
+**How we'd know it's wrong.**

@@ -66,3 +66,19 @@ Here are the parameters for each:
 
 If you think a file under "Don't" has to change, stop and explain why
 instead of changing it.
+
+## M9: Chaos Roll (overrides the M7 "Don't" list for this work only)
+
+Chaos Roll turns one random non-king piece into a random other type,
+after the opponent agrees. To keep it MVC:
+
+- Model (`engine/`): may add `ChaosRoll` and a package-private
+  `Game.replacePiece`. The model decides which piece changes and returns
+  data (a record), never display text. Standard chess rules must not change.
+- Controller: `PlayerAction` may gain `ChaosRoll` and `ChaosAnswer`, and
+  `GameController` may handle them. The controller owns the pending
+  request; a Move or Undo cancels it. It never waits for input.
+- View: `BoardView` may gain default methods for asking consent and
+  showing a roll. Views turn the roll into text, colour, or JSON.
+- Tests: `RandomChangeTest` may be rewritten because the feature moved
+  into the engine. Every other existing test stays unchanged and passing.

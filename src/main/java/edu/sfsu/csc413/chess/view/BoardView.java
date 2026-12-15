@@ -1,7 +1,11 @@
 package edu.sfsu.csc413.chess.view;
 
+import edu.sfsu.csc413.chess.engine.ChaosRoll;
 import edu.sfsu.csc413.chess.engine.Game;
+import edu.sfsu.csc413.chess.model.Color;
 import edu.sfsu.csc413.chess.model.PieceType;
+
+import java.util.Locale;
 
 /**
  * Anything that can display a game to a player and collect their decisions.
@@ -73,5 +77,39 @@ public interface BoardView {
 
     /** Releases whatever the view holds — a window, a stream, a socket. */
     default void close() {
+    }
+
+    /**
+     * A Chaos Roll was requested; ask the opponent to accept or decline.
+     *
+     * <p>Must return straight away, like everything an event-driven view
+     * does. The answer arrives later as a {@link PlayerAction.ChaosAnswer}.
+     * A window overrides this to show Accept and Decline buttons.
+     */
+    default void askChaosConsent() {
+        showMessage("Chaos Roll requested! Opponent: type 'accept' or 'decline'.");
+    }
+
+    /**
+     * A Chaos Roll happened. The model hands over facts, not a sentence; by
+     * default the view turns them into one. A view may override this to,
+     * for example, highlight the changed square as well.
+     */
+    default void showChaosRoll(ChaosRoll roll) {
+        showMessage(describe(roll));
+    }
+
+    /** "White knight on b1 became a bishop." */
+    static String describe(ChaosRoll roll) {
+        return name(roll.before().color()) + " " + lower(roll.before().type())
+                + " on " + roll.square() + " became a " + lower(roll.after()) + ".";
+    }
+
+    private static String name(Color color) {
+        return color == Color.WHITE ? "White" : "Black";
+    }
+
+    private static String lower(PieceType type) {
+        return type.name().toLowerCase(Locale.ROOT);
     }
 }

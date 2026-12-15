@@ -1,8 +1,10 @@
 package edu.sfsu.csc413.chess.view.online;
 
+import edu.sfsu.csc413.chess.engine.ChaosRoll;
 import edu.sfsu.csc413.chess.engine.Game;
 import edu.sfsu.csc413.chess.engine.GameStatus;
 import edu.sfsu.csc413.chess.model.Color;
+import edu.sfsu.csc413.chess.model.Move;
 import edu.sfsu.csc413.chess.model.Piece;
 import edu.sfsu.csc413.chess.model.Position;
 import edu.sfsu.csc413.chess.view.BoardView;
@@ -99,7 +101,7 @@ public final class RoomService {
     }
 
     public State answer(String code, String token, String proposalId, boolean accept) {
-        return room(code).answer(token, proposalId, accept, random);
+        return room(code).answer(token, proposalId, accept);
     }
 
     private Room room(String code) {
@@ -119,9 +121,8 @@ public final class RoomService {
         private final String whiteToken;
         private String blackToken;
         private final Messages view = new Messages();
-        private final RandomChangeController controller;
+        private final GameController controller;
         private final boolean randomChanges;
-        private final List<String> history = new ArrayList<>();
         private Proposal proposal;
         private String announcement = "";
         private long version;
@@ -131,7 +132,8 @@ public final class RoomService {
             this.code = code;
             this.whiteToken = whiteToken;
             this.randomChanges = randomChanges;
-            controller = new RandomChangeController(game, view);
+            controller = new GameController(game, view);
+            controller.start();
         }
 
         synchronized Admission join(String token) {
@@ -160,13 +162,12 @@ public final class RoomService {
             int before = game.history().size();
             String previousMessage = view.message;
             view.message = "";
-            controller.move(notation);
+            controller.handle(new PlayerAction.Move(notation));
             if (game.history().size() == before) {
                 String rejection = view.message;
                 view.message = previousMessage;
                 throw new Failure(400, "ILLEGAL_MOVE", rejection);
             }
-            history.add(game.history().getLast().toString());
             if (proposal != null) announcement = "The pending random change was canceled by a move.";
             proposal = null;
             positionVersion++;
@@ -182,11 +183,12 @@ public final class RoomService {
             }
             if (proposal != null) throw new Failure(409, "PROPOSAL_PENDING", "A proposal is already pending.");
             proposal = new Proposal(id, player, positionVersion);
+            controller.handle(new PlayerAction.RequestChaos());
             version++;
             return snapshot(player);
         }
 
-        synchronized State answer(String token, String id, boolean accept, SecureRandom random) {
+        synchronized State answer(String token, String id, boolean accept) {
             Color player = seat(token);
             requireVariant();
             if (proposal == null || !proposal.id().equals(id) || proposal.positionVersion() != positionVersion) {
@@ -196,12 +198,21 @@ public final class RoomService {
                 throw new Failure(403, "OPPONENT_ONLY", "Only the opponent can answer this proposal.");
             }
             proposal = null;
-            if (accept) {
-                var result = controller.transform(random);
-                announcement = result.orElse("No eligible change keeps both kings safe. The position is unchanged.");
-                if (result.isPresent()) positionVersion++;
-            } else {
+            // The room's seats and proposal ids are checked above; the roll itself goes
+            // through the same controller and engine as every other view.
+            String previousMessage = view.message;
+            view.roll = null;
+            controller.handle(new PlayerAction.ChaosAnswer(accept));
+            if (!controller.game().isGameOver()) {
+                view.message = previousMessage;   // the announcement carries this news, not the message
+            }
+            if (!accept) {
                 announcement = "Random change declined. The position is unchanged.";
+            } else if (view.roll == null) {
+                announcement = "No eligible change keeps both kings safe. The position is unchanged.";
+            } else {
+                announcement = BoardView.describe(view.roll);
+                positionVersion++;
             }
             version++;
             return snapshot(player);
@@ -235,15 +246,21 @@ public final class RoomService {
                     ? game.legalMoves().stream().map(Object::toString).toList() : List.of();
             return new State(code, player, blackToken != null, version, positionVersion,
                     game.sideToMove(), status, board.toString(), legal,
-                    List.copyOf(history), view.message, randomChanges, proposal, announcement);
+                    game.history().stream().map(Move::toString).toList(),
+                    view.message, randomChanges, proposal, announcement);
         }
     }
 
     /** No input loop and no UI resources; terminal results remain available for polling. */
     private static final class Messages implements BoardView {
         private String message = "";
+        /** The last Chaos Roll, as data; the room turns it into JSON. */
+        private ChaosRoll roll;
         @Override public void render(Game game) {}
         @Override public void showMessage(String message) { this.message = message; }
         @Override public void start(GameController controller) {}
+        /** The browser shows its own Accept / Decline from the proposal in the JSON. */
+        @Override public void askChaosConsent() {}
+        @Override public void showChaosRoll(ChaosRoll roll) { this.roll = roll; }
     }
 }

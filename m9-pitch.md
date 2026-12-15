@@ -1,4 +1,4 @@
-# M9 Pitch: Chaos Roll and AI Opponent
+# M9 Pitch: Chaos Roll and Online Multiplayer
 
 ## Base Goal: Chaos Roll
 
@@ -15,11 +15,13 @@ Kings will never be selected or created by a Chaos Roll. The implementation will
 
 This feature will require the game to handle random state changes while preserving the existing rules, board representation, and test coverage. I will add tests to verify that Chaos Roll changes pieces correctly, never modifies kings, and does not produce invalid board states.
 
-## Stretch Goal: AI Opponent
+## Stretch Goal: Online Multiplayer
 
-If the Chaos Roll feature is completed successfully, I will add an AI opponent as a stretch goal. The AI will generate legal moves and choose moves based on a basic board evaluation. The evaluation may consider material value, giving higher values to queens and rooks than to bishops, knights, and pawns.
+*We changed the stretch goal from an AI opponent to multiplayer during M9.*
 
-The AI will be designed to work with the existing game engine and move-generation system. If time permits, it will also account for Chaos Roll decisions when evaluating possible moves.
+If the Chaos Roll feature is completed successfully, we will add online two-player play. One player creates a room and shares its code, and the other joins from their own browser tab. The server will be built with only the JDK (`com.sun.net.httpserver`), and both players will see the same board.
+
+Chaos Roll will work online too: one player proposes a roll, and only the opponent can accept or decline it. The server will make sure a roll happens at most once, even if both answers arrive at the same moment.
 
 ## Success Criteria
 
@@ -32,4 +34,4 @@ The base goal will be complete when:
 5. The board remains valid and the game continues normally.
 6. Automated tests verify the feature and preserve all existing functionality.
 
-The stretch goal will be complete if the game includes an opponent that can generate legal moves and select a reasonable move using board evaluation.
+The stretch goal will be complete if two players in separate browser tabs can play a full game in a shared room, and can propose, accept, and decline a Chaos Roll there.

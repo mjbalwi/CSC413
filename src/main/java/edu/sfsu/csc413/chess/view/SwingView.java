@@ -1,5 +1,6 @@
 package edu.sfsu.csc413.chess.view;
 
+import edu.sfsu.csc413.chess.engine.ChaosRoll;
 import edu.sfsu.csc413.chess.engine.Game;
 import edu.sfsu.csc413.chess.engine.GameStatus;
 import edu.sfsu.csc413.chess.model.Board;
@@ -82,6 +83,13 @@ public class SwingView implements BoardView {
     private long animationStart;
     private final Timer animationTimer = new Timer(FRAME_MILLIS, e -> onAnimationTick());
 
+    private static final java.awt.Color CHAOS = new java.awt.Color(150, 40, 200, 140);
+
+    /** The square the last Chaos Roll changed, marked until the next move; or null. */
+    private Position chaosSquare;
+    private final JButton acceptButton = new JButton("Accept");
+    private final JButton declineButton = new JButton("Decline");
+
     @Override
     public void start(GameController controller) {
         this.controller = controller;
@@ -123,6 +131,38 @@ public class SwingView implements BoardView {
         });
     }
 
+    // -------------------------------------------------------------- chaos roll
+
+    /** Shows Accept and Decline and returns; the click sends the answer later. */
+    @Override
+    public void askChaosConsent() {
+        onEventThread(() -> {
+            showConsentButtons(true);
+            messageLabel.setText("Chaos Roll requested! "
+                    + name(game.sideToMove().opposite()) + ": accept or decline?");
+        });
+    }
+
+    /** Says what changed and marks the square until the next move. */
+    @Override
+    public void showChaosRoll(ChaosRoll roll) {
+        showMessage(BoardView.describe(roll));
+        onEventThread(() -> {
+            chaosSquare = roll.square();
+            boardPanel.repaint();
+        });
+    }
+
+    private void answerChaos(boolean accept) {
+        showConsentButtons(false);
+        controller.handle(new PlayerAction.ChaosAnswer(accept));
+    }
+
+    private void showConsentButtons(boolean visible) {
+        acceptButton.setVisible(visible);
+        declineButton.setVisible(visible);
+    }
+
     // ------------------------------------------------------------------ window
 
     private void buildWindow() {
@@ -147,10 +187,25 @@ public class SwingView implements BoardView {
             controller.handle(new PlayerAction.Undo());
         });
 
+        JButton chaos = new JButton("Chaos Roll");
+        chaos.addActionListener(e -> {
+            selected = null;
+            controller.handle(new PlayerAction.RequestChaos());
+        });
+        acceptButton.addActionListener(e -> answerChaos(true));
+        declineButton.addActionListener(e -> answerChaos(false));
+        showConsentButtons(false);
+
+        JPanel buttons = new JPanel();
+        buttons.add(acceptButton);
+        buttons.add(declineButton);
+        buttons.add(chaos);
+        buttons.add(undo);
+
         JPanel bottom = new JPanel(new BorderLayout(10, 0));
         bottom.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         bottom.add(labels, BorderLayout.CENTER);
-        bottom.add(undo, BorderLayout.EAST);
+        bottom.add(buttons, BorderLayout.EAST);
 
         frame.add(boardPanel, BorderLayout.CENTER);
         frame.add(bottom, BorderLayout.SOUTH);
@@ -236,6 +291,12 @@ public class SwingView implements BoardView {
     /** Starts the capture animation if the last render added a capture. */
     private void noticeNewMove(Game game) {
         List<Move> history = game.history();
+        if (history.size() != lastHistorySize) {
+            // A move or undo happened: it cancelled any pending roll, and the
+            // last roll's mark is old news.
+            showConsentButtons(false);
+            chaosSquare = null;
+        }
         if (history.size() == lastHistorySize + 1 && history.getLast().isCapture()) {
             animating = history.getLast();
             animationStart = System.currentTimeMillis();
@@ -333,6 +394,9 @@ public class SwingView implements BoardView {
                     }
                     if (square.equals(selected)) {
                         fill(g2, SELECTED, x, y, size);
+                    }
+                    if (square.equals(chaosSquare)) {
+                        fill(g2, CHAOS, x, y, size);
                     }
                     if (square.equals(checkedKing)) {
                         fill(g2, IN_CHECK, x, y, size);

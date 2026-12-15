@@ -10,7 +10,7 @@ package edu.sfsu.csc413.chess.view;
  * into requests belongs to {@link #parse} and to nowhere else. A button does
  * not spell out the word {@code "undo"} — it builds an {@link Undo} directly.
  *
- * <p>{@code sealed} means this list is closed: these four are all there is.
+ * <p>{@code sealed} means this list is closed: these six are all there is.
  * That is what lets the controller's {@code switch} have no {@code default}
  * branch — the compiler checks we handled every case. If someone adds a fifth
  * action later, the controller stops compiling until it is handled too. A
@@ -30,11 +30,17 @@ public sealed interface PlayerAction {
     /** Stop playing. */
     record Quit() implements PlayerAction {}
 
+    /** Ask the opponent to agree to a Chaos Roll. */
+    record RequestChaos() implements PlayerAction {}
+
+    /** Answer a pending Chaos Roll request: {@code true} to roll, {@code false} to decline. */
+    record ChaosAnswer(boolean accept) implements PlayerAction {}
+
     /**
      * Turns a typed line into an action.
      *
      * <p>This is the <em>only</em> place in the program that knows the words
-     * "undo", "moves", and "quit". Anything unrecognised is treated as an
+     * "undo", "moves", "quit", "chaos", "accept", and "decline". Anything unrecognised is treated as an
      * attempted move, and the controller reports it if no such move exists —
      * which is why a typo like "qiut" comes back as an illegal move rather
      * than as a separate kind of error.
@@ -45,6 +51,9 @@ public sealed interface PlayerAction {
             case "quit", "exit" -> new Quit();
             case "moves" -> new ShowMoves();
             case "undo" -> new Undo();
+            case "chaos" -> new RequestChaos();
+            case "accept" -> new ChaosAnswer(true);
+            case "decline" -> new ChaosAnswer(false);
             default -> new Move(text);
         };
     }
