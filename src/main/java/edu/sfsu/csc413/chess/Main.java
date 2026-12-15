@@ -7,6 +7,7 @@ import edu.sfsu.csc413.chess.view.ConsoleView;
 import edu.sfsu.csc413.chess.view.EmojiView;
 import edu.sfsu.csc413.chess.view.GameController;
 import edu.sfsu.csc413.chess.view.SwingView;
+import edu.sfsu.csc413.chess.view.online.OnlineServer;
 
 /**
  * Entry point.
@@ -19,6 +20,10 @@ import edu.sfsu.csc413.chess.view.SwingView;
 public final class Main {
 
     public static void main(String[] args) {
+        if (args.length > 0 && args[0].equals("online")) {
+            OnlineServer.launch(args.length > 1 ? args[1] : null);
+            return;
+        }
         Game game = new Game();
         String choice = args.length > 0 ? args[0] : "console";
         BoardView view = switch (choice) {

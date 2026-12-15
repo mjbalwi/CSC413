@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chess Together</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header"><span class="brand-mark" aria-hidden="true">&#9816;</span><div><h1>Chess Together</h1><p>One board. Two players.</p></div><span class="course">CSC 413</span></header>
+  <main>
+    <p id="notice" class="notice" role="alert" hidden></p>
+    <p id="connection" class="notice" role="status" hidden></p>
+    <section id="lobby" class="lobby" aria-label="Create or join a game">
+      <div class="intro"><p class="eyebrow">PLAY WITH A FRIEND</p><h2>Your next game starts here.</h2><p>Create a room and share its code, or join a friend who is already waiting.</p></div>
+      <div class="lobby-actions">
+        <form id="create-form" class="card">
+          <h3>Create a room</h3><p>You play White. Your friend joins as Black.</p>
+          <label class="checkbox"><input id="random-changes" type="checkbox" checked> Enable mutually approved random changes</label>
+          <details><summary>Random-change rules</summary><p>Either player may propose. Only the opponent may accept. One non-king piece keeps its color and square but changes type. Both kings stay out of check. Pawns cannot appear on the first or eighth rank. Stalemate is allowed. The turn stays the same.</p></details>
+          <button id="create" type="submit">Create room</button>
+        </form>
+        <form id="join-form" class="card">
+          <h3>Join a room</h3><label for="room-code">Room code</label>
+          <input id="room-code" autocomplete="off" maxlength="8" pattern="[A-Za-z2-9]{8}" placeholder="8-character code" required spellcheck="false">
+          <button id="join" type="submit">Join room</button>
+        </form>
+      </div>
+    </section>
+    <section id="game" class="game-layout" aria-label="Chess game" hidden>
+      <div class="board-column">
+        <div class="board-heading"><div><p id="game-mode" class="eyebrow"></p><h2 id="turn" aria-live="polite"></h2></div><span id="seat" class="seat"></span></div>
+        <div id="board" class="board" role="group" aria-label="Chessboard"></div>
+        <p id="game-message" class="muted" aria-live="polite"></p>
+      </div>
+      <aside>
+        <section class="card room-card"><p class="eyebrow">YOUR ROOM</p><h2 id="active-code"></h2><button id="copy" class="secondary" type="button">Copy room code</button><p id="room-help" class="muted"></p><p class="small">Keep this tab open to keep your seat.</p></section>
+        <section id="variant-controls" class="card" hidden>
+          <h3>A twist, by agreement</h3><p id="proposal-text" aria-live="polite">Propose a random change. Your opponent decides.</p>
+          <button id="propose" type="button">Propose random change</button>
+          <div id="answer-controls" class="button-row" hidden><button id="accept" type="button">Accept</button><button id="decline" class="secondary" type="button">Decline</button></div>
+          <p id="announcement" class="announcement" aria-live="polite" hidden></p>
+        </section>
+        <section class="card"><h3>Moves</h3><p id="empty-history" class="muted">No moves yet.</p><ol id="history" class="history"></ol></section>
+      </aside>
+    </section>
+  </main>
+  <dialog id="promotion"><h2>Choose your promotion</h2><div id="promotion-choices" class="promotion-choices"></div><form method="dialog"><button class="secondary" type="submit">Cancel</button></form></dialog>
+</body>
+</html>
