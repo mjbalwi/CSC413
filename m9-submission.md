@@ -4,7 +4,7 @@
 
 Majeed Balwi | mjbalwi | Came up with Chaos Roll. Refactored Youcef's first version so it follows MVC: moved the rules into the engine (`ChaosRoll`, `Game.replacePiece`), the consent step into `GameController`, and added it to the other views.
 
-Youcef | youcef1512 | Came up with online play. Implemented the first version of both online play (`OnlineServer`, `RoomService`, the browser client) and Chaos Roll.
+Youcef Ramzi Toumi | youcef1512 | Came up with online play. Implemented the first version of both online play (`OnlineServer`, `RoomService`, the browser client) and Chaos Roll.
 
 ## 2. What we built
 
@@ -148,7 +148,7 @@ My requests to Claude Code, word for word, and what came back:
 
 ---
 
-## Youcef
+## Youcef Ramzi Toumi
 
 ### 5. Tools
 
