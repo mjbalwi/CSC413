@@ -4,7 +4,7 @@
 
 Majeed Balwi | mjbalwi | Came up with Chaos Roll. Refactored Youcef's first version so it follows MVC: moved the rules into the engine (`ChaosRoll`, `Game.replacePiece`), the consent step into `GameController`, and added it to the other views.
 
-Youcef | youcef1512 | Came up with online play. Implemented the first version of both online play (`OnlineServer`, `RoomService`, the browser client) and Chaos Roll.
+Youcef Ramzi Toumi | youcef1512 | Came up with online play. Implemented the first version of both online play (`OnlineServer`, `RoomService`, the browser client) and Chaos Roll, used Vercel for hosting and deploying and render for free server.
 
 ## 2. What we built
 
@@ -148,12 +148,65 @@ My requests to Claude Code, word for word, and what came back:
 
 ---
 
-## Youcef
+## Youcef Ramzi Toumi
 
-### 5. Tools
+### 5. Tools:
+Used Claude code Opus 5.5, codex in intellij with student access, Chat gpt to guide me through and explain while I do the thinking and logic.
 
-### 6. What it broke
+### 6. What it broke,
+1. One game one local player loop.
+   - The engine was built for one game played locally, making it take two players, made a kaos, hard to fix, and I had to modify a lot of functions minimally:
+   - GameController.runLoop() (GameContoller.java:64) expects the next move in a single view.
+   (BoardView.nextAction, BoardView.java:60).
+  - Online game can have multiple sessions at once, and two views for two opponents.
+      - So that each Game gets it's own session without mixing.
+      - User experience can be challenging also if someone wants to save their Advanecement in the game.
+2. Whoever is at the keyboard owns the game
+    - Locally one person at the screen is the right player.
+    - online we need to implement (RoomService.java:113).
+    - A token that doesn't own a seat is rejected with NOT_YOUR_SEAT(231)
+    - A move out of turn is rejected with WRONG_TURN (155).
+   
+3- The view decides when a move is wrong. 
+    - Locally a the controller reports an illegal move by calling showMessage on the view, but online the server needs a boolean andwer via HTTP. RoomService passes the move to the real controller (controller.handle(new PlayerAction.Move(...)), line 165)
+    -(RoomService.java:255) collets the controller's message so it's sent to the browser.
+Changes: 
+Existing code: only Main.java, lines 10 and 23–24, which add the online option.
+New: view/online/RoomService.java, OnlineServer.java and OnlineJson.java, plus the browser page in src/main/resources/online/.
+Not changed: anything in model/, engine/ or factory/, and GameController. Majeed's refactor did change Game and GameController, but that's his part.
 
 ### 7. Requests
-
+The M9 online request (the long one, "Extend my existing Java chess engine into an online multiplayer game…").
+What came back: baseline 83 tests green, no perft test in the M7 checkout. Then a design with one JDK HTTP server, one Game and GameController per room, secret seat tokens, a lock per room, and browser polling. Vercel can host only the page; the Java server has to run elsewhere.
+The Chaos Roll consent request ("Update the base goal with a mutually approved random-piece transformation…").
+What came back: 4 rule questions, and the answers you chose:
+either player's non-king piece can change,
+no pawn on rank 1 or 8,
+both kings stay out of check,
+the turn isn't used up.
+Then the tests: 115 in total, including the original 83.
+Codex for requests 1 and 2 and Claude Code for request 3.
 ### 8. Review
+**Place A: RoomService.java:150 (move)
+**
+What it does: before a move reaches the engine, checks that:
+the token owns a seat,
+the opponent has joined,
+the game isn't over,
+it's that player's turn (155),
+the move was made against the current position (157).
+
+Then it passes the move to the real controller (165). If the game's history didn't grow, it returns ILLEGAL_MOVE (169).
+
+How it was checked:
+RoomServiceTest: illegalMoveLeavesTheEntirePositionUnchanged (38), blackCannotMoveFirstAndWhiteCannotMoveTwice (49), requestsMustOwnASeatInThatSpecificRoom (59), staleRequestsCannotApplyToANewerPosition (77), simultaneousMovesFromBothSeatsApplyOnlyTheSideToMove (112).
+OnlineServerTest.httpRejectsIllegalMovesWrongTurnsAndOtherRoomsTokens (49).
+Live in the browser: an illegal move was rejected, and the waiting player's board was locked.
+
+**Place B: RoomService.java:139–235 (the synchronized room methods and snapshot)
+**
+What it does: one lock per room covers every move and every board read. Reading has to be locked too, because legalMoves() and status() move pieces on the board temporarily (MoveGenerator.java:45 and 49). The comment at line 234 says this.
+How it was checked:
+RoomServiceTest: simultaneousMovesFromOneSeatApplyOnlyOnce (96), simultaneousMovesFromBothSeatsApplyOnlyTheSideToMove (112).
+OnlineServerTest: simultaneousJoinClaimsOnlyOneBlackSeat (109), simultaneousHttpMovesApplyOnlyOnce (118), simultaneousHttpAcceptanceTransformsOnlyOnce (128).
+The race tests were repeated 5 times with no failures.
